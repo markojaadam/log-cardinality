@@ -63,10 +63,25 @@ def test_ac02_high_is_right_just_above_the_exact_limit(threshold: int) -> None:
 
 @pytest.mark.parametrize("count", [100, 10_000, 100_000])
 def test_ac03_hll_error(count: int) -> None:
-    records = ({"a": f"item-{i}"} for i in range(count))
+    # Every value twice: the cap at the number of values must not hide an overestimate.
+    records = ({"a": f"item-{i % count}"} for i in range(2 * count))
     stats = analyze(records, threshold=1, exact_limit=1).fields["a"]
     assert stats.approximate
     assert abs(stats.distinct - count) <= 0.03 * count
+
+
+def test_ac03_hll_is_unbiased_between_41k_and_50k() -> None:
+    # Raw HyperLogLog with linear counting overestimates by about 2% around 41,000.
+    for count in (41_000, 45_000, 50_000):
+        # Every value twice, so that the cap at the number of values hides nothing.
+        records = (
+            {f"f{salt}": f"{salt}:{i % count}" for salt in range(8)} for i in range(2 * count)
+        )
+        report = analyze(records, threshold=1, exact_limit=1)
+        errors = [(stats.distinct - count) / count for stats in report.fields.values()]
+        assert len(errors) == 8
+        assert max(map(abs, errors)) <= 0.03
+        assert abs(sum(errors) / len(errors)) <= 0.0075
 
 
 def test_ac04_bad_lines() -> None:

@@ -11,7 +11,47 @@ RELATIVE_STD_ERROR = 0.0081
 
 _RANK_BITS = 64 - PRECISION
 _RANK_MASK = (1 << _RANK_BITS) - 1
-_ALPHA = 0.7213 / (1 + 1.079 / REGISTERS)
+_ALPHA_INF = 1 / (2 * math.log(2))
+
+
+def _sigma(x: float) -> float:
+    """Correction term for empty registers."""
+    if x == 1.0:
+        return math.inf
+    weight = 1.0
+    total = x
+    while True:
+        x *= x
+        previous = total
+        total += x * weight
+        weight += weight
+        if total == previous:
+            return total
+
+
+def _tau(x: float) -> float:
+    """Correction term for saturated registers."""
+    if x == 0.0 or x == 1.0:
+        return 0.0
+    weight = 1.0
+    total = 1 - x
+    while True:
+        x = math.sqrt(x)
+        previous = total
+        weight *= 0.5
+        total -= (1 - x) ** 2 * weight
+        if total == previous:
+            return total / 3
+
+
+def _estimate(registers: bytearray) -> float:
+    """Ertl's improved raw estimator (arXiv:1702.01284); needs no empirical bias tables."""
+    counts = [registers.count(rank) for rank in range(_RANK_BITS + 2)]
+    z = REGISTERS * _tau((REGISTERS - counts[_RANK_BITS + 1]) / REGISTERS)
+    for rank in range(_RANK_BITS, 0, -1):
+        z = 0.5 * (z + counts[rank])
+    z += REGISTERS * _sigma(counts[0] / REGISTERS)
+    return _ALPHA_INF * REGISTERS * REGISTERS / z
 
 
 def digest(tagged: bytes) -> int:
@@ -51,10 +91,6 @@ class DistinctCounter:
         """Exact count, or an estimate that is never at or below the exact limit."""
         if self._registers is None:
             return len(self._exact)
-        total = math.fsum(math.ldexp(1.0, -rank) for rank in self._registers)
-        estimate = _ALPHA * REGISTERS * REGISTERS / total
-        zeros = self._registers.count(0)
-        if estimate <= 2.5 * REGISTERS and zeros:
-            estimate = REGISTERS * math.log(REGISTERS / zeros)
+        estimate = _estimate(self._registers)
         # Switching to HyperLogLog proves that more than `limit` distinct digests exist.
         return max(round(estimate), self._limit + 1)

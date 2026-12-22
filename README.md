@@ -114,14 +114,16 @@ object repeats a key, the last value wins.
 ## Accuracy
 
 Up to `exact_limit` distinct values per field, counts come from stored 64-bit BLAKE2b digests
-(exact unless two values collide). Beyond that the field switches to HyperLogLog (precision 14,
-with linear counting for small estimates). An estimate is never reported at or below
-`exact_limit`, so `high` is certain for approximate fields.
+(exact unless two values collide). Beyond that the field switches to HyperLogLog (precision 14)
+with Ertl's improved raw estimator ([arXiv:1702.01284](https://arxiv.org/abs/1702.01284)), which
+needs no range switching or empirical bias tables. An estimate is never reported at or below
+`exact_limit`, so `high` is certain for approximate fields, and never above the number of non-null
+scalar values seen.
 
-`relative_std_error` (0.0081) is the nominal HyperLogLog standard error, not a bound. This
-estimator is also biased upwards near the point where it leaves linear counting (about 40,000
-distinct values): in a simulation of 40 trials per size, the mean error at 41,000 was +2.3% and
-the largest was 3.9%; at 60,000, 80,000 and 200,000 the root-mean-square error was 0.6% to 0.8%.
+`relative_std_error` (0.0081) is the nominal HyperLogLog standard error, not a bound. In a
+simulation of 200 trials per size, at 12 sizes from 10,000 to 100,000 distinct values, the mean
+relative error was between -0.05% and +0.08%, the root-mean-square error between 0.63% and 0.79%,
+and the largest single error 2.6%.
 
 ## Complexity and limits
 
