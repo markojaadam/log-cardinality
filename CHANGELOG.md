@@ -4,4 +4,5 @@ This project follows [Semantic Versioning](https://semver.org). Before 1.0, mino
 
 ## 0.1.0 - unreleased
 
-- Initial release.
+- Initial release: `analyze` and `analyze_jsonl` for bounded-memory field cardinality
+  profiling (exact up to a limit, then HyperLogLog), and the `log-cardinality` command.
