@@ -7,8 +7,6 @@ unbounded (request ids, user ids, raw URLs). `log-cardinality` reads records onc
 memory per field, and reports how many distinct values each field has. It never puts field
 values into the report.
 
-Status: pre-release.
-
 ## Install
 
     pip install log-cardinality
@@ -69,9 +67,9 @@ least `threshold`. Asking for more than `max_fields` paths in `fields` raises `L
 - A path that is an object in some records and a scalar in others is one field; the object
   occurrences count as present, with type `object`.
 - Keys are joined with `.`. A literal `.`, `[`, `]` or `\` in a key is escaped with `\`.
-  An empty key appears as an empty segment, which cannot be requested through `fields`.
+An empty key appears as an empty segment, which cannot be requested through `fields`.
 - In `fields`, `[]` after a segment means "each element of that array": `items[].sku`.
-  Such a field can have several values per record. An invalid path raises `ValueError`.
+Such a field can have several values per record. An invalid path raises `ValueError`.
 - A lone surrogate in a key is written as `\udxxx`; such a path cannot be requested.
 
 ## Report reference
