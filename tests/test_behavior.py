@@ -1,6 +1,10 @@
 import copy
 import json
+import os
 import re
+import subprocess
+import sys
+import tracemalloc
 from collections.abc import Iterator
 from enum import IntEnum
 from pathlib import Path
@@ -192,3 +196,37 @@ def test_readme_quickstart(capsys: pytest.CaptureFixture[str]) -> None:
 def test_json_round_trip() -> None:
     report = analyze([{"a": 1}])
     assert json.loads(report.to_json()) == report.to_dict()
+
+
+def test_long_prefix_does_not_multiply_memory() -> None:
+    record = {"a" * 200_000: {str(i): 1 for i in range(5_000)}}
+    tracemalloc.start()
+    try:
+        report = analyze([record])
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 20_000_000
+    assert [stats.types for stats in report.fields.values()] == [{"object": 1}]
+
+
+def test_prefix_limit_boundary() -> None:
+    assert list(analyze([{"a" * 512: {"b": 1}}]).fields) == ["a" * 512 + ".b"]
+    assert list(analyze([{"a" * 513: {"b": 1}}]).fields) == ["a" * 513]
+
+
+@pytest.mark.parametrize("unbuffered", ["", "1"])
+def test_broken_stderr_is_not_a_finding(unbuffered: str) -> None:
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "log_cardinality", "does-not-exist"],
+            stdout=subprocess.PIPE,
+            stderr=write_end,
+            env={**os.environ, "PYTHONUNBUFFERED": unbuffered},
+            check=False,
+        )
+    finally:
+        os.close(write_end)
+    assert (result.returncode, result.stdout) == (2, b"")

@@ -54,6 +54,16 @@ def _open(name: str) -> Iterator[IO[bytes]]:
             yield stream
 
 
+def _report_error(message: str) -> None:
+    if sys.stderr is None:  # closed by the caller; print() would fall back to stdout
+        return
+    try:
+        print(f"log-cardinality: error: {message}", file=sys.stderr, flush=True)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
+
+
 def _run(args: argparse.Namespace) -> int:
     with _open(args.file) as stream:
         report = analyze_jsonl(
@@ -85,5 +95,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         message = str(error)
     except Exception as error:
         message = f"internal error ({type(error).__name__})"
-    print(f"log-cardinality: error: {message}", file=sys.stderr)
+    _report_error(message)
     return 2

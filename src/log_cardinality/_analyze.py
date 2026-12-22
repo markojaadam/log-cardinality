@@ -11,6 +11,9 @@ from ._paths import Steps, escape_key, parse_path, render_path
 from ._report import CardinalityReport, FieldStats
 
 MAX_DEPTH = 32
+# Objects at longer paths are not traversed: every leaf path repeats its prefix, so an
+# unbounded prefix would make memory quadratic in the line length.
+MAX_PREFIX = 512
 
 
 class LimitExceeded(ValueError):
@@ -83,6 +86,7 @@ def _walk(
             isinstance(value, Mapping)
             and len(value)
             and depth < MAX_DEPTH
+            and len(path) <= MAX_PREFIX
             and id(value) not in ancestors
         ):
             start = len(leaves)

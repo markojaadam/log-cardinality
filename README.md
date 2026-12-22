@@ -62,7 +62,8 @@ least `threshold`. Asking for more than `max_fields` paths in `fields` raises `L
 ## Field paths
 
 - Without `fields`, every leaf path is profiled. Objects are traversed down to 32 path segments
-  (an object deeper than that is reported as a value of type `object`); an array is one value of
+  (an object deeper than that, or whose own path is longer than 512 characters, is not
+  traversed and is reported as a value of type `object`); an array is one value of
   type `array`; an empty object is a value of type `object`.
 - A path that is an object in some records and a scalar in others is one field; the object
   occurrences count as present, with type `object`.
@@ -106,7 +107,9 @@ convert them to strings first if they matter.
 
 Lines longer than `max_line_bytes` (bytes, excluding the line ending), invalid UTF-8, invalid
 JSON (including `NaN` and `Infinity`), too deeply nested JSON and non-object lines are counted in
-`invalid`. Blank lines are skipped. A UTF-8 byte order mark on the first line is ignored. When an
+`invalid`. So are lines with an integer longer than Python's conversion limit (4,300 digits by
+default). A number too large for a float, such as `1e400`, is read as infinity, so all such
+numbers of one sign count as one value. Blank lines are skipped. A UTF-8 byte order mark on the first line is ignored. When an
 object repeats a key, the last value wins.
 
 ## Accuracy
@@ -118,10 +121,10 @@ needs no range switching or empirical bias tables. An estimate is never reported
 `exact_limit`, so `high` is certain for approximate fields, and never above the number of non-null
 scalar values seen.
 
-`relative_std_error` (0.0081) is the nominal HyperLogLog standard error, not a bound. In a
-simulation of 200 trials per size, at 12 sizes from 10,000 to 100,000 distinct values, the mean
-relative error was between -0.05% and +0.08%, the root-mean-square error between 0.63% and 0.79%,
-and the largest single error 2.6%.
+`relative_std_error` (0.0081) is the nominal HyperLogLog standard error, not a bound. In
+simulations with random 64-bit values, at sizes from 10,000 to 100,000 distinct values, the
+root-mean-square relative error was about 0.5% to 0.8%, and single estimates were off by more
+than 2%.
 
 ## Complexity and limits
 
@@ -129,7 +132,11 @@ and the largest single error 2.6%.
 - Each field holds at most `exact_limit` digests, then a fixed 16 KiB of registers. Worst-case
   memory is O(`max_fields` × `exact_limit`). With the defaults and 200 fields of 10,000 distinct
   values each, `tracemalloc` measured a peak on the order of 170 MiB (CPython, Linux).
-- Field names are kept in memory and in the report. If your keys contain data (for example
+- Field names are kept in memory and in the report, and are not counted in the figure above.
+  Each can be nearly as long as a line, so they add up to O(`max_fields` × `max_line_bytes`).
+  Without `fields`, the paths of one record are also held while it is processed; the 512
+  character limit on traversed paths keeps this proportional to the size of the record.
+  If your keys contain data (for example
   `{"users": {"alice@example.com": 1}}`), the report will contain it.
 
 ## Limitations
