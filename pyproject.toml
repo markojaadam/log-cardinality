@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "log-cardinality"
-version = "0.1.1"
+version = "0.1.2"
 description = "Profile structured log fields for potential high-cardinality labels."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,6 +18,11 @@ classifiers = [
 ]
 dependencies = []
 keywords = ["logging", "cardinality", "hyperloglog", "observability", "jsonl"]
+
+[project.urls]
+Repository = "https://github.com/markojaadam/log-cardinality"
+Issues = "https://github.com/markojaadam/log-cardinality/issues"
+Changelog = "https://github.com/markojaadam/log-cardinality/blob/main/CHANGELOG.md"
 
 [project.scripts]
 log-cardinality = "log_cardinality.cli:main"
